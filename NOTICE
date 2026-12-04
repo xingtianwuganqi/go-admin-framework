@@ -1,0 +1,21 @@
+Go Admin Framework
+Copyright (c) 2026 Go Admin Framework contributors
+Licensed under the MIT License.
+
+This product includes third-party software. The primary runtime dependencies
+and their licenses are listed below. Refer to the module cache or the upstream
+repositories for the complete license texts and transitive dependencies.
+
+- github.com/a-h/templ — MIT
+- github.com/gin-gonic/gin — MIT
+- gorm.io/gorm — MIT
+- gorm.io/driver/mysql — MIT
+- github.com/glebarez/sqlite — MIT
+- modernc.org/sqlite — BSD-3-Clause
+- golang.org/x/crypto — BSD-3-Clause
+- HTMX 2.x (ui/assets/dist/htmx.min.js) — BSD 2-Clause
+- Tailwind CSS 4.x (build-time only) — MIT
+
+The Tailwind CSS CLI and Node.js are development/build dependencies only. They
+are not required by consumers at build or run time because the compiled CSS is
+committed and embedded.

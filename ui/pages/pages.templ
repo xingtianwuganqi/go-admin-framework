@@ -1,0 +1,479 @@
+package pages
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/xingtianwuganqi/go-admin-framework/internal/viewmodel"
+	"github.com/xingtianwuganqi/go-admin-framework/ui/components"
+	"github.com/xingtianwuganqi/go-admin-framework/ui/layout"
+)
+
+func sortIndicator(c viewmodel.Column) string {
+	if !c.Sorted {
+		return "↕"
+	}
+	if c.SortDir == "desc" {
+		return "↓"
+	}
+	return "↑"
+}
+
+func filterInputType(f viewmodel.FilterControl) string {
+	if f.Kind == "datetime" {
+		return "datetime-local"
+	}
+	return "text"
+}
+
+func hasActions(vm viewmodel.Detail) bool {
+	return len(vm.Actions) > 0
+}
+
+templ List(vm viewmodel.List) {
+	@layout.Document(vm.Page) {
+		@ListBody(vm)
+	}
+}
+
+templ ListFragment(vm viewmodel.List) {
+	@layout.Fragment(vm.Page) {
+		@ListBody(vm)
+	}
+}
+
+templ ListBody(vm viewmodel.List) {
+	<nav class="breadcrumbs" aria-label="Breadcrumb">
+		<span>{ vm.Group }</span>
+		<span aria-hidden="true">/</span>
+		<span>{ vm.ResourceLabel }</span>
+	</nav>
+	<div class="page-header">
+		<div>
+			<h1>{ vm.ResourceLabel }</h1>
+			if vm.Description != "" {
+				<p class="subtitle">{ vm.Description }</p>
+			}
+		</div>
+		<div class="page-actions">
+			if vm.CanCreate {
+				<a class="btn btn-primary" href={ vm.CreateURL }>New { vm.ResourceLabel }</a>
+			}
+		</div>
+	</div>
+	<section class="panel" aria-label={ vm.ResourceLabel + " list" }>
+		<form
+			class="toolbar"
+			method="get"
+			action={ vm.Toolbar.Action }
+			hx-get={ vm.Toolbar.Action }
+			hx-target="#admin-content"
+			hx-swap="outerHTML"
+			hx-push-url="true"
+			role="search"
+		>
+			if vm.Toolbar.Size > 0 {
+				<input type="hidden" name="size" value={ strconv.Itoa(vm.Toolbar.Size) }/>
+			}
+			if vm.Toolbar.SortField != "" {
+				<input type="hidden" name="sort" value={ vm.Toolbar.SortField }/>
+				<input type="hidden" name="dir" value={ vm.Toolbar.SortDir }/>
+			}
+			<div class="toolbar-row">
+				<div class="toolbar-search">
+					<label for="q">Search</label>
+					<input class="input" id="q" name="q" type="search" maxlength="128" value={ vm.Toolbar.Search } placeholder={ vm.Toolbar.SearchHint }/>
+				</div>
+				for _, f := range vm.Toolbar.Filters {
+					<div class="toolbar-filter">
+						<label for={ "filter-" + f.Name }>{ f.Label }</label>
+						if f.Kind == "enum" || f.Kind == "bool" {
+							<select class="select" id={ "filter-" + f.Name } name={ "f." + f.Name + "." + f.Operator }>
+								<option value="" if f.Value == "" {
+	selected
+}>Any</option>
+								if f.Kind == "bool" {
+									<option value="true" if f.Value == "true" {
+	selected
+}>Yes</option>
+									<option value="false" if f.Value == "false" {
+	selected
+}>No</option>
+								} else {
+									for _, opt := range f.Options {
+										<option value={ opt.Value } if opt.Value == f.Value {
+	selected
+}>{ opt.Label }</option>
+									}
+								}
+							</select>
+						} else {
+							<input class="input" id={ "filter-" + f.Name } name={ "f." + f.Name + "." + f.Operator } type={ filterInputType(f) } value={ f.Value }/>
+						}
+					</div>
+				}
+				<div class="toolbar-actions">
+					<button type="submit" class="btn">Apply</button>
+					if vm.Toolbar.HasQuery {
+						<a class="btn btn-ghost" href={ vm.Toolbar.ClearURL }>Clear</a>
+					}
+				</div>
+			</div>
+		</form>
+		if len(vm.Rows) == 0 {
+			<div class="empty-state">
+				<h3>No records found</h3>
+				<p>Adjust the search or filters and try again.</p>
+			</div>
+		} else {
+			<div class="table-wrap">
+				<table class="data-table">
+					<thead>
+						<tr>
+							for _, col := range vm.Columns {
+								<th
+									scope="col"
+									if col.AriaSort != "" {
+										aria-sort={ col.AriaSort }
+									}
+								>
+									if col.Sortable {
+										<a class="sort-link" href={ col.SortURL }>
+											<span>{ col.Label }</span>
+											<span class="sort-indicator" aria-hidden="true">{ sortIndicator(col) }</span>
+										</a>
+									} else {
+										<span>{ col.Label }</span>
+									}
+								</th>
+							}
+							if vm.CanRead {
+								<th scope="col"><span class="muted">Open</span></th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range vm.Rows {
+							<tr>
+								for _, cell := range row.Cells {
+									<td><div class="cell-wrap">@components.Cell(cell)
+</div></td>
+								}
+								if vm.CanRead {
+									<td><a class="row-link" href={ row.DetailURL }>View</a></td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			<div class="panel-footer">
+				@components.Pagination(vm.Pagination)
+			</div>
+		}
+	</section>
+}
+
+templ Detail(vm viewmodel.Detail) {
+	@layout.Document(vm.Page) {
+		<nav class="breadcrumbs" aria-label="Breadcrumb">
+			<span>{ vm.Group }</span>
+			<span aria-hidden="true">/</span>
+			<a href={ vm.ListURL }>{ vm.ResourceLabel }</a>
+			<span aria-hidden="true">/</span>
+			<span class="mono">{ vm.RecordID }</span>
+		</nav>
+		<div class="page-header">
+			<div>
+				<h1>{ vm.ResourceLabel }</h1>
+				<p class="subtitle">Record <span class="mono">{ vm.RecordID }</span></p>
+			</div>
+			<div class="page-actions">
+				if vm.CanEdit {
+					<a class="btn btn-primary" href={ vm.EditURL }>Edit</a>
+				}
+				if vm.CanDelete {
+					<form method="post" action={ vm.DeleteURL } data-confirm="Delete this record? This action cannot be undone.">
+						<input type="hidden" name="_csrf" value={ vm.CSRF }/>
+						<input type="hidden" name="_version" value={ vm.Version }/>
+						<button type="submit" class="btn btn-danger">Delete</button>
+					</form>
+				}
+			</div>
+		</div>
+		<div class="panel">
+			<div class="panel-body">
+				<div class="detail-grid">
+					for _, f := range vm.Fields {
+						<div class="detail-item">
+							<div class="detail-label">{ f.Label }</div>
+							<div class={ detailValueClass(f) }>{ f.Value }</div>
+						</div>
+					}
+				</div>
+			</div>
+		</div>
+		if hasActions(vm) {
+			<section class="panel" aria-label="Actions">
+				<div class="panel-header"><h2>Actions</h2></div>
+				<div class="panel-body">
+					<div class="action-list">
+						for _, action := range vm.Actions {
+							<div class="action-item">
+								<div>
+									<div class="action-name">{ action.Label }</div>
+									<div class="action-meta">Requires confirmation and is audited.</div>
+								</div>
+								<a class="btn" href={ action.Href }>Open</a>
+							</div>
+						}
+					</div>
+				</div>
+			</section>
+		}
+	}
+}
+
+func detailValueClass(f viewmodel.DetailField) string {
+	class := "detail-value"
+	if f.Value == "—" {
+		class += " empty"
+	}
+	if f.Kind == "text" {
+		class += " text-block"
+	}
+	return class
+}
+
+templ Form(vm viewmodel.Form) {
+	@layout.Document(vm.Page) {
+		@FormBody(vm)
+	}
+}
+
+templ FormFragment(vm viewmodel.Form) {
+	@layout.Fragment(vm.Page) {
+		@FormBody(vm)
+	}
+}
+
+templ FormBody(vm viewmodel.Form) {
+	<nav class="breadcrumbs" aria-label="Breadcrumb">
+		<span>{ vm.Group }</span>
+		<span aria-hidden="true">/</span>
+		<a href={ vm.CancelURL }>{ vm.ResourceLabel }</a>
+		<span aria-hidden="true">/</span>
+		<span>{ vm.Title }</span>
+	</nav>
+	<div class="page-header">
+		<div>
+			<h1>{ vm.Title }</h1>
+			<p class="subtitle">Fields marked with * are required.</p>
+		</div>
+	</div>
+	<div class="panel">
+		<div class="panel-body">
+			if vm.Error != "" {
+				<div class="alert alert-error" role="alert">{ vm.Error }</div>
+			}
+			<form
+				method="post"
+				action={ vm.FormAction }
+				hx-post={ vm.FormAction }
+				hx-target="#admin-content"
+				hx-swap="outerHTML"
+			>
+				<input type="hidden" name="_csrf" value={ vm.CSRF }/>
+				if vm.Version != "" {
+					<input type="hidden" name="_version" value={ vm.Version }/>
+				}
+				<div class="form-grid">
+					for _, f := range vm.Fields {
+						@components.Field(f)
+					}
+				</div>
+				<div class="form-actions">
+					<button type="submit" class="btn btn-primary">{ vm.SubmitLabel }</button>
+					<a class="btn btn-ghost" href={ vm.CancelURL }>Cancel</a>
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ Action(vm viewmodel.Action) {
+	@layout.Document(vm.Page) {
+		@ActionBody(vm)
+	}
+}
+
+templ ActionFragment(vm viewmodel.Action) {
+	@layout.Fragment(vm.Page) {
+		@ActionBody(vm)
+	}
+}
+
+templ ActionBody(vm viewmodel.Action) {
+	<nav class="breadcrumbs" aria-label="Breadcrumb">
+		<span>{ vm.Group }</span>
+		<span aria-hidden="true">/</span>
+		<a href={ vm.CancelURL }>{ vm.ResourceLabel }</a>
+		<span aria-hidden="true">/</span>
+		<span>{ vm.ActionLabel }</span>
+	</nav>
+	<div class="page-header">
+		<div>
+			<h1>{ vm.ActionLabel }</h1>
+			<p class="subtitle">Record <span class="mono">{ vm.RecordID }</span></p>
+		</div>
+	</div>
+	<div class="panel">
+		<div class="panel-body">
+			if vm.ConfirmMessage != "" {
+				<div class="callout" role="note">{ vm.ConfirmMessage }</div>
+			}
+			if vm.Error != "" {
+				<div class="alert alert-error" role="alert">{ vm.Error }</div>
+			}
+			<form
+				method="post"
+				action={ vm.FormAction }
+				hx-post={ vm.FormAction }
+				hx-target="#admin-content"
+				hx-swap="outerHTML"
+			>
+				<input type="hidden" name="_csrf" value={ vm.CSRF }/>
+				<input type="hidden" name="_intent" value={ vm.Intent }/>
+				if len(vm.Fields) > 0 {
+					<div class="form-grid">
+						for _, f := range vm.Fields {
+							@components.Field(f)
+						}
+					</div>
+				}
+				<div class="form-actions">
+					<button type="submit" class="btn btn-primary">{ vm.SubmitLabel }</button>
+					<a class="btn btn-ghost" href={ vm.CancelURL }>Cancel</a>
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ Dashboard(vm viewmodel.Dashboard) {
+	@layout.Document(vm.Page) {
+		<div class="page-header">
+			<div>
+				<h1>Dashboard</h1>
+				<p class="subtitle">Read-only overview provided by the host application.</p>
+			</div>
+		</div>
+		if vm.CardsUnavailable {
+			<div class="alert alert-warning" role="status">Statistics are temporarily unavailable.</div>
+		} else if len(vm.Cards) > 0 {
+			<div class="cards">
+				for _, card := range vm.Cards {
+					<article class="card">
+						<div class="card-label">{ card.Label }</div>
+						<div class="card-value">{ card.Value }</div>
+						if card.Description != "" {
+							<div class="card-description">{ card.Description }</div>
+						}
+					</article>
+				}
+			</div>
+		}
+		<section aria-label="Resources">
+			<div class="page-header">
+				<div><h2>Resources</h2></div>
+			</div>
+			if len(vm.Resources) == 0 {
+				<div class="panel"><div class="empty-state"><h3>No accessible resources</h3><p>Ask an administrator to grant a list permission.</p></div></div>
+			} else {
+				<div class="resource-grid">
+					for _, r := range vm.Resources {
+						<a class="resource-card" href={ r.Href }>
+							<h3>{ r.Label }</h3>
+							if r.Description != "" {
+								<p>{ r.Description }</p>
+							}
+						</a>
+					}
+				</div>
+			}
+		</section>
+	}
+}
+
+templ Login(vm viewmodel.Login) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="referrer" content="same-origin"/>
+			<meta name="robots" content="noindex, nofollow"/>
+			<title>Sign in · { vm.AdminTitle }</title>
+			<link rel="icon" type="image/svg+xml" href={ vm.BasePath + "/assets/favicon.svg" }/>
+			<link rel="stylesheet" href={ vm.Assets.CSS }/>
+		</head>
+		<body>
+			<main class="login-page">
+				<div class="login-card">
+					<div class="login-brand">
+						<span class="brand-mark" aria-hidden="true">GA</span>
+						<span>{ vm.AdminTitle }</span>
+					</div>
+					<h1>Sign in</h1>
+					<p class="login-subtitle">Administrator access only. All attempts are audited.</p>
+					if vm.Error != "" {
+						<div class="alert alert-error" role="alert">{ vm.Error }</div>
+					}
+					<form method="post" action={ vm.BasePath + "/login" }>
+						<input type="hidden" name="_csrf" value={ vm.CSRF }/>
+						<div class="form-field">
+							<label for="username">Username</label>
+							<input class="input" id="username" name="username" type="text" value={ vm.Username } autocomplete="username" required data-autofocus/>
+						</div>
+						<div class="form-field">
+							<label for="password">Password</label>
+							<input class="input" id="password" name="password" type="password" autocomplete="current-password" required/>
+						</div>
+						<button type="submit" class="btn btn-primary">Sign in</button>
+					</form>
+					<p class="login-footnote">Protected by CSRF validation and rate limiting.</p>
+				</div>
+			</main>
+		</body>
+	</html>
+}
+
+templ ErrorPage(vm viewmodel.Error) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="referrer" content="same-origin"/>
+			<meta name="robots" content="noindex, nofollow"/>
+			<title>{ fmt.Sprintf("%d", vm.Status) } · { vm.AdminTitle }</title>
+			<link rel="icon" type="image/svg+xml" href={ vm.BasePath + "/assets/favicon.svg" }/>
+			<link rel="stylesheet" href={ vm.Assets.CSS }/>
+		</head>
+		<body>
+			<main class="content">
+				<div class="error-page">
+					<div class="error-code" aria-hidden="true">{ vm.Status }</div>
+					<h1>{ vm.Title }</h1>
+					<p>{ vm.Message }</p>
+					if vm.ShowLogin {
+						<a class="btn btn-primary" href={ vm.LoginURL }>Sign in</a>
+					} else {
+						<a class="btn" href={ vm.BasePath + "/" }>Back to dashboard</a>
+					}
+					<p class="request-id">Request ID: { vm.RequestID }</p>
+				</div>
+			</main>
+		</body>
+	</html>
+}

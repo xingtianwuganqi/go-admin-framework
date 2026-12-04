@@ -1,0 +1,12 @@
+{
+  "name": "go-admin-framework-assets",
+  "private": true,
+  "description": "Development-only asset build for Go Admin Framework. Consumers never need Node.",
+  "scripts": {
+    "assets": "tailwindcss -i ./ui/assets/src/app.css -o ./ui/assets/dist/app.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

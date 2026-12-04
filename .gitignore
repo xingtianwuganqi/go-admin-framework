@@ -32,3 +32,12 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Admin framework build/dev artifacts
+.bin/
+node_modules/
+demo-gin-gorm.db
+*.db
+*.db-shm
+*.db-wal
+docs/screenshots/*.tmp

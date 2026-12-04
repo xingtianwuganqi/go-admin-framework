@@ -1,0 +1,219 @@
+package components
+
+import (
+	"strconv"
+
+	"github.com/xingtianwuganqi/go-admin-framework/internal/viewmodel"
+)
+
+func fieldClass(f viewmodel.FormField) string {
+	if f.Kind == "text" {
+		return "form-field span-2"
+	}
+	return "form-field"
+}
+
+func rows(f viewmodel.FormField) string {
+	if f.Rows <= 0 {
+		return "6"
+	}
+	return strconv.Itoa(f.Rows)
+}
+
+func cellClass(c viewmodel.Cell) string {
+	switch c.Kind {
+	case "muted":
+		return "muted"
+	case "date":
+		return "mono muted"
+	default:
+		return ""
+	}
+}
+
+func badgeClass(c viewmodel.Cell) string {
+	if c.Badge == "" {
+		return "badge badge-neutral"
+	}
+	return "badge badge-" + c.Badge
+}
+
+func pageLinkClass(l viewmodel.PageLink) string {
+	if l.Current {
+		return "page-link current"
+	}
+	return "page-link"
+}
+
+templ Alert(kind, message string) {
+	<div class={ "alert alert-" + kind } role="status">
+		<span>{ message }</span>
+	</div>
+}
+
+templ Field(f viewmodel.FormField) {
+	<div class={ fieldClass(f) }>
+		<label for={ "field-" + f.Name }>
+			{ f.Label }
+			if f.Required {
+				<span class="required-mark" aria-hidden="true">*</span>
+			}
+		</label>
+		if f.Kind == "text" {
+			<textarea
+				class="textarea"
+				id={ "field-" + f.Name }
+				name={ f.Name }
+				rows={ rows(f) }
+				if f.Required {
+					required
+				}
+				if f.Error != "" {
+					aria-invalid="true"
+					aria-describedby={ "error-" + f.Name }
+				}
+				else
+				if f.Help != "" {
+					aria-describedby={ "help-" + f.Name }
+				}
+			>{ f.Value }</textarea>
+		} else if f.Kind == "bool" {
+			<select
+				class="select"
+				id={ "field-" + f.Name }
+				name={ f.Name }
+				if f.Required {
+					required
+				}
+				if f.Error != "" {
+					aria-invalid="true"
+					aria-describedby={ "error-" + f.Name }
+				}
+				else
+				if f.Help != "" {
+					aria-describedby={ "help-" + f.Name }
+				}
+			>
+				if !f.Required {
+					<option value="" if f.Value == "" {
+	selected
+}>—</option>
+				}
+				<option value="true" if f.Value == "true" {
+	selected
+}>Yes</option>
+				<option value="false" if f.Value == "false" {
+	selected
+}>No</option>
+			</select>
+		} else if f.Kind == "enum" {
+			<select
+				class="select"
+				id={ "field-" + f.Name }
+				name={ f.Name }
+				if f.Required {
+					required
+				}
+				if f.Error != "" {
+					aria-invalid="true"
+					aria-describedby={ "error-" + f.Name }
+				}
+				else
+				if f.Help != "" {
+					aria-describedby={ "help-" + f.Name }
+				}
+			>
+				if !f.Required || f.Nullable {
+					<option value="" if f.Value == "" {
+	selected
+}>—</option>
+				}
+				for _, opt := range f.Options {
+					<option value={ opt.Value } if opt.Value == f.Value {
+	selected
+}>{ opt.Label }</option>
+				}
+			</select>
+		} else {
+			<input
+				class="input"
+				id={ "field-" + f.Name }
+				name={ f.Name }
+				type={ f.InputType }
+				value={ f.Value }
+				if f.Placeholder != "" {
+					placeholder={ f.Placeholder }
+				}
+				if f.Step != "" {
+					step={ f.Step }
+				}
+				if f.Required {
+					required
+				}
+				if f.Autofocus {
+					data-autofocus
+				}
+				if f.Error != "" {
+					aria-invalid="true"
+					aria-describedby={ "error-" + f.Name }
+				}
+				else
+				if f.Help != "" {
+					aria-describedby={ "help-" + f.Name }
+				}
+			/>
+		}
+		if f.Nullable && f.Kind != "bool" {
+			<label class="checkbox-row">
+				<input type="checkbox" name={ "_null." + f.Name } value="1" if f.CheckedNull {
+	checked
+}/>
+				<span>Leave empty (NULL)</span>
+			</label>
+		}
+		if f.Error != "" {
+			<p class="field-error" id={ "error-" + f.Name } role="alert">{ f.Error }</p>
+		} else if f.Help != "" {
+			<p class="field-help" id={ "help-" + f.Name }>{ f.Help }</p>
+		}
+	</div>
+}
+
+templ Cell(c viewmodel.Cell) {
+	if c.Kind == "badge" || c.Kind == "bool" {
+		<span class={ badgeClass(c) }>{ c.Text }</span>
+	} else {
+		<span class={ cellClass(c) }>{ c.Text }</span>
+	}
+}
+
+templ Pagination(p viewmodel.Pagination) {
+	if p.Total > 0 {
+		<div class="pagination">
+			<div class="pagination-info">
+				Showing { p.From }–{ p.To } of { p.Total }
+			</div>
+			<nav class="pagination-links" aria-label="Pagination">
+				if p.HasPrev {
+					<a class="page-link" href={ p.PrevURL } rel="prev">← Prev</a>
+				} else {
+					<span class="page-link disabled" aria-disabled="true">← Prev</span>
+				}
+				for _, link := range p.Links {
+					if link.Current {
+						<span class={ pageLinkClass(link) } aria-current="page">{ link.Page }</span>
+					} else {
+						<a class={ pageLinkClass(link) } href={ link.URL }>{ link.Page }</a>
+					}
+				}
+				if p.HasNext {
+					<a class="page-link" href={ p.NextURL } rel="next">Next →</a>
+				} else {
+					<span class="page-link disabled" aria-disabled="true">Next →</span>
+				}
+			</nav>
+		</div>
+	} else {
+		<div class="pagination-info">No records</div>
+	}
+}

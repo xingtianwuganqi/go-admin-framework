@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: admin_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build CSS
+        run: npm run assets
+
+      - name: Generate templ
+        run: go run github.com/a-h/templ/cmd/templ@v0.3.1001 generate
+
+      - name: Verify generated artifacts are committed
+        run: |
+          if ! git diff --exit-code -- ui/assets/dist/app.css '*_templ.go'; then
+            echo "::error::generated files are out of date; run make assets && make generate"
+            exit 1
+          fi
+
+      - name: Check formatting
+        run: |
+          files="$(gofmt -l $(find . -name '*.go' -not -path './node_modules/*'))"
+          if [ -n "$files" ]; then
+            echo "::error::unformatted Go files:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit and integration tests
+        run: go test ./... -count=1
+
+      - name: Race tests
+        run: go test -race ./... -count=1
+
+      - name: Build examples
+        run: go build ./examples/...
+
+      - name: MySQL 8 integration
+        env:
+          ADMIN_MYSQL_DSN: root@tcp(127.0.0.1:3306)/admin_test?parseTime=true&loc=UTC&charset=utf8mb4
+        run: make test-mysql
+
+      - name: Setup Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Browser e2e
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: go test ./tests/e2e -count=1 -timeout 10m
+
+      - name: govulncheck (advisory)
+        continue-on-error: true
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          "$(go env GOPATH)/bin/govulncheck" ./...
